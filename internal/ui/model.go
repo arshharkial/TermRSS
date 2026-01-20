@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	"github.com/arshharkial/termrss/internal/db"
 	"github.com/arshharkial/termrss/internal/feed"
 	"github.com/charmbracelet/bubbles/help"
@@ -18,6 +20,8 @@ const (
 	articleListView
 	articleReadingView
 )
+
+type tickMsg time.Time
 
 type Model struct {
 	db      *gorm.DB
@@ -84,7 +88,13 @@ func NewModel(database *gorm.DB) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return loadFeeds(m.feedMgr)
+	// Start ticker and load initial feeds
+	return tea.Batch(
+		loadFeeds(m.feedMgr),
+		tea.Tick(30*time.Second, func(t time.Time) tea.Msg {
+			return tickMsg(t)
+		}),
+	)
 }
 
 // Commands

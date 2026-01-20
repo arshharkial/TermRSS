@@ -71,6 +71,7 @@ Start the main interface:
     - Toggleable Line Numbers (`#`).
     - Browser Integration (`o`).
     - Help View (`?`).
+    - **Auto-Refresh**: UI updates automatically when new articles arrive.
 - **Docs**: Comprehensive [TUTORIAL.md](./TUTORIAL.md).
 
 ## Architecture

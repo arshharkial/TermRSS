@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/arshharkial/termrss/internal/db"
 	"github.com/charmbracelet/bubbles/key"
@@ -56,10 +57,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for i, a := range msg.articles {
 			items[i] = articleItem{a: a}
 		}
+
+		// Preserve selection index logic
+		currentIdx := m.articleList.Index()
 		cmd = m.articleList.SetItems(items)
 		cmds = append(cmds, cmd)
-		// Switch to article view after loading
-		m.state = articleListView
+
+		// Restore index if possible and valid
+		if currentIdx >= 0 && currentIdx < len(items) {
+			m.articleList.Select(currentIdx)
+		}
+
+		// Switch to article view after loading ONLY if coming from feed view?
+		// If we are already reading or in list, we don't want to force switch/reset.
+		if m.state != articleReadingView {
+			m.state = articleListView
+		}
 
 	case errMsg:
 		m.err = msg.err
@@ -185,6 +198,27 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case key.Matches(msg, m.keys.Help):
 			m.help.ShowAll = !m.help.ShowAll
+		}
+
+	case tickMsg:
+		// Re-trigger tick
+		cmd = tea.Tick(30*time.Second, func(t time.Time) tea.Msg {
+			return tickMsg(t)
+		})
+		cmds = append(cmds, cmd)
+
+		// Refresh data based on view
+		if m.state == feedListView {
+			// Reload feeds
+			cmd = loadFeeds(m.feedMgr) // Use feedMgr here, not db directly based on model.go
+			cmds = append(cmds, cmd)
+		} else if m.state == articleListView || m.state == articleReadingView {
+			// Reload articles for current feed (or global)
+			// If we are reading, we still want to update the list in background
+			if m.activeFeed.ID != 0 || m.showSaved {
+				cmd = loadArticles(m.db, m.activeFeed.ID, m.showSaved)
+				cmds = append(cmds, cmd)
+			}
 		}
 	}
 
